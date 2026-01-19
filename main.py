@@ -2,8 +2,13 @@
 """
 WordPress AdSense Optimization Agent - Main Entry Point
 
-This script runs the autonomous agent that optimizes your WordPress site
-for Google AdSense approval.
+Usage:
+    python main.py --validate-config
+    python main.py --audit
+    python main.py --fix-pages
+    python main.py --content --articles 5
+    python main.py --full
+    python main.py --quick-update
 """
 
 import sys
@@ -18,180 +23,143 @@ from src.config import config
 from src.utils.logger import AgentLogger
 
 def main():
-    """Main entry point"""
-
     parser = argparse.ArgumentParser(
-        description='WordPress AdSense Optimization Agent for BudgieHub',
+        description='WordPress AdSense Optimization Agent',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Run full optimization (all phases)
-  python main.py --full
-
-  # Run only audit (no changes)
-  python main.py --audit
-
-  # Run content creation only
-  python main.py --content --articles 5
-
-  # Run in dry-run mode (no changes to WordPress)
-  python main.py --full --dry-run
-
-  # Quick weekly update
-  python main.py --quick-update
+  python main.py --validate-config    # Test configuration
+  python main.py --audit              # Run site audit only
+  python main.py --fix-pages          # Create missing pages
+  python main.py --content --articles 5  # Create 5 new articles
+  python main.py --full               # Run all phases
+  python main.py --quick-update       # Weekly content update
+  python main.py --full --dry-run     # Test mode (no changes)
         """
     )
 
-    parser.add_argument(
-        '--full',
-        action='store_true',
-        help='Run full optimization (all 4 phases)'
-    )
+    # Action arguments
+    parser.add_argument('--validate-config', action='store_true',
+                       help='Validate configuration and test WordPress connection')
+    parser.add_argument('--audit', action='store_true',
+                       help='Run Phase 1: Audit & Analysis only')
+    parser.add_argument('--fix-pages', action='store_true',
+                       help='Run Phase 2: Fix critical issues (create pages)')
+    parser.add_argument('--content', action='store_true',
+                       help='Run Phase 3: Content creation & improvement')
+    parser.add_argument('--full', action='store_true',
+                       help='Run all phases (complete optimization)')
+    parser.add_argument('--quick-update', action='store_true',
+                       help='Quick weekly content update')
 
-    parser.add_argument(
-        '--audit',
-        action='store_true',
-        help='Run Phase 1: Audit & Analysis only'
-    )
-
-    parser.add_argument(
-        '--fix-pages',
-        action='store_true',
-        help='Run Phase 2: Fix Critical Issues (create missing pages)'
-    )
-
-    parser.add_argument(
-        '--content',
-        action='store_true',
-        help='Run Phase 3: Content Creation & Improvement'
-    )
-
-    parser.add_argument(
-        '--quick-update',
-        action='store_true',
-        help='Quick weekly content update (for scheduled runs)'
-    )
-
-    parser.add_argument(
-        '--articles',
-        type=int,
-        help='Number of new articles to create (default: from config)'
-    )
-
-    parser.add_argument(
-        '--dry-run',
-        action='store_true',
-        help='Run in dry-run mode (no changes to WordPress)'
-    )
-
-    parser.add_argument(
-        '--validate-config',
-        action='store_true',
-        help='Validate configuration and test connections'
-    )
+    # Options
+    parser.add_argument('--articles', type=int, default=None,
+                       help='Number of articles to create (default: from config)')
+    parser.add_argument('--dry-run', action='store_true',
+                       help='Dry run mode - no changes to WordPress')
 
     args = parser.parse_args()
 
-    # Show help if no arguments
-    if len(sys.argv) == 1:
-        parser.print_help()
-        sys.exit(0)
+    # Setup logger
+    logger = AgentLogger('Main', config.LOGS_DIR)
+
+    # Banner
+    logger.info("=" * 60)
+    logger.info("  WordPress AdSense Optimization Agent for BudgieHub")
+    logger.info("=" * 60)
 
     # Validate configuration
-    try:
-        config.validate()
-    except ValueError as e:
-        print(f"❌ Configuration Error: {e}")
-        print("\nPlease copy .env.example to .env and fill in your credentials.")
-        sys.exit(1)
-
-    # Config validation mode
     if args.validate_config:
-        print("✓ Configuration validated successfully")
-        print(f"WordPress URL: {config.WORDPRESS_URL}")
-        print(f"Site Name: {config.SITE_NAME}")
-        print(f"Testing WordPress connection...")
-
+        logger.info("\nValidating configuration...")
         try:
+            config.validate()
+            logger.success("✓ Configuration is valid")
+
+            # Test WordPress connection
+            logger.info("Testing WordPress connection...")
             from src.wordpress_client import WordPressClient
-            wp = WordPressClient(
+            wp_client = WordPressClient(
                 config.WORDPRESS_URL,
                 config.WORDPRESS_USERNAME,
                 config.WORDPRESS_APP_PASSWORD
             )
 
-            if wp.test_connection():
-                user = wp.get_current_user()
-                print(f"✓ Connected to WordPress as: {user['name']}")
-                sys.exit(0)
+            if wp_client.test_connection():
+                logger.success("✓ WordPress connection successful")
+                user = wp_client.get_current_user()
+                logger.info(f"  Connected as: {user.get('name', 'Unknown')}")
+                logger.info(f"  Site: {config.WORDPRESS_URL}")
+                return 0
             else:
-                print("❌ Failed to connect to WordPress")
-                sys.exit(1)
+                logger.error("✗ WordPress connection failed")
+                return 1
 
         except Exception as e:
-            print(f"❌ Connection failed: {str(e)}")
-            sys.exit(1)
+            logger.error(f"✗ Configuration error: {str(e)}")
+            return 1
+
+    # Check if any action specified
+    if not any([args.audit, args.fix_pages, args.content, args.full, args.quick_update]):
+        parser.print_help()
+        return 0
+
+    # Validate config before running
+    try:
+        config.validate()
+    except Exception as e:
+        logger.error(f"Configuration error: {str(e)}")
+        logger.info("\nPlease check your .env file and ensure all required variables are set.")
+        return 1
 
     # Initialize agent
     try:
         agent = AdSenseOptimizationAgent(dry_run=args.dry_run)
-
     except Exception as e:
-        print(f"❌ Failed to initialize agent: {str(e)}")
-        sys.exit(1)
+        logger.error(f"Failed to initialize agent: {str(e)}")
+        return 1
 
     # Run requested operations
     try:
         if args.full:
             # Run all phases
             results = agent.run_full_optimization()
-            print("\n✓ Full optimization complete!")
-            print(f"Check the reports directory for detailed results: {config.REPORTS_DIR}")
-
-        elif args.audit:
-            # Audit only
-            results = agent.phase1_audit_and_analysis()
-            print("\n✓ Audit complete!")
-            print(f"AdSense Readiness Score: {results['adsense_readiness_score']:.0f}/100")
-
-        elif args.fix_pages:
-            # Fix critical issues
-            results = agent.phase2_fix_critical_issues()
-            print("\n✓ Critical issues fixed!")
-            print(f"Created {len(results['created_pages'])} essential pages")
-
-        elif args.content:
-            # Content creation
-            num_articles = args.articles if args.articles else None
-            results = agent.phase3_content_creation(num_new_articles=num_articles)
-            print("\n✓ Content creation complete!")
-            print(f"Created: {len(results['created_posts'])} new posts")
-            print(f"Updated: {len(results['updated_posts'])} existing posts")
+            logger.success("\n✓ Full optimization complete!")
 
         elif args.quick_update:
             # Quick weekly update
             results = agent.quick_content_update()
-            print("\n✓ Quick update complete!")
-            print(f"Created: {len(results['created_posts'])} new posts")
+            logger.success("\n✓ Quick update complete!")
 
         else:
-            parser.print_help()
-            sys.exit(0)
+            # Run individual phases
+            if args.audit:
+                logger.info("\nRunning Phase 1: Audit & Analysis...")
+                results = agent.phase1_audit_and_analysis()
+                logger.success("\n✓ Audit complete!")
 
-        # Show error summary if any
-        if results.get('errors'):
-            print(f"\n⚠️  Encountered {len(results['errors'])} errors during execution")
-            print("Check the log files for details")
+            if args.fix_pages:
+                logger.info("\nRunning Phase 2: Fix Critical Issues...")
+                results = agent.phase2_fix_critical_issues()
+                logger.success("\n✓ Pages created!")
+
+            if args.content:
+                logger.info("\nRunning Phase 3: Content Creation...")
+                num_articles = args.articles or config.WEEKLY_NEW_ARTICLES
+                results = agent.phase3_content_creation(num_new_articles=num_articles)
+                logger.success("\n✓ Content created!")
+
+        logger.info("\nCheck the reports/ directory for detailed results.")
+        return 0
 
     except KeyboardInterrupt:
-        print("\n\n⚠️  Operation cancelled by user")
-        sys.exit(130)
+        logger.warning("\n\n⚠️  Operation cancelled by user")
+        return 130
 
     except Exception as e:
-        print(f"\n❌ Error during execution: {str(e)}")
+        logger.error(f"\n❌ Error: {str(e)}")
         import traceback
-        traceback.print_exc()
-        sys.exit(1)
+        logger.error(traceback.format_exc())
+        return 1
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

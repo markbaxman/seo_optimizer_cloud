@@ -1,178 +1,144 @@
-# Quick Start Guide
+# Quick Start Guide - 5 Minutes to Running
 
-Get your WordPress AdSense Optimization Agent running in 5 minutes!
+## Windows Users
 
-## Prerequisites
+### Step 1: Prerequisites (2 minutes)
 
-- Python 3.8+ installed
-- WordPress site with REST API enabled
-- WordPress Application Password
-- Claude API key
-- Unsplash API key
+1. **Install Python 3.8+** if not installed:
+   - Download from [python.org](https://www.python.org/downloads/)
+   - ✅ Check "Add Python to PATH" during installation
 
-## Installation Steps
+2. **Install Git** if not installed:
+   - Download from [git-scm.com](https://git-scm.com/download/win)
 
-### 1. Install Dependencies
+### Step 2: Clone and Setup (2 minutes)
 
-```bash
-# Create virtual environment
+```batch
+REM Open Command Prompt or PowerShell
+
+REM Clone repository
+git clone https://github.com/markbaxman/seo_optimizer_cloud.git
+cd seo_optimizer_cloud
+
+REM Run automated setup
+setup.bat
+
+REM Or manually:
 python -m venv venv
-
-# Activate virtual environment
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-
-# Install packages
+venv\Scripts\activate
 pip install -r requirements.txt
-
-# Download NLTK data
-python -c "import nltk; nltk.download('punkt')"
 ```
 
-### 2. Configure Credentials
+### Step 3: Configure (1 minute)
 
-```bash
-# Copy example config
-cp .env.example .env
+```batch
+REM Copy example config
+copy .env.example .env
 
-# Edit .env with your credentials
-nano .env  # or use your favorite editor
+REM Edit with Notepad
+notepad .env
 ```
 
-**Required settings:**
-- `WORDPRESS_URL`: Your WordPress site URL (e.g., https://budgiehub.com)
-- `WORDPRESS_USERNAME`: Your WordPress username
-- `WORDPRESS_APP_PASSWORD`: Generated from WordPress (Users → Profile → Application Passwords)
-- `ANTHROPIC_API_KEY`: From https://console.anthropic.com/
-- `UNSPLASH_ACCESS_KEY`: From https://unsplash.com/developers
+Add your credentials:
+```env
+WORDPRESS_URL=https://budgiehub.com
+WORDPRESS_USERNAME=your_username
+WORDPRESS_APP_PASSWORD=xxxx xxxx xxxx xxxx xxxx xxxx
+ANTHROPIC_API_KEY=sk-ant-...
+UNSPLASH_ACCESS_KEY=...
+```
 
-### 3. Test Configuration
+### Step 4: Test and Run
 
-```bash
+```batch
+REM Test configuration
 python main.py --validate-config
+
+REM Run initial audit
+python main.py --audit
+
+REM Run full optimization
+python main.py --full
 ```
 
-You should see: "✓ Connected to WordPress as: YourName"
-
-### 4. Run Initial Audit
+## Linux/Mac Users
 
 ```bash
+# Clone
+git clone https://github.com/markbaxman/seo_optimizer_cloud.git
+cd seo_optimizer_cloud
+
+# Setup
+./setup.sh
+
+# Configure
+cp .env.example .env
+nano .env  # Add your credentials
+
+# Test
+python main.py --validate-config
+
+# Run
 python main.py --audit
 ```
 
-This generates a report showing your site's AdSense readiness score.
+## Getting API Keys
 
-### 5. Fix Critical Issues
+### WordPress Application Password
+1. WordPress Admin → Users → Profile
+2. Scroll to "Application Passwords"
+3. Name: "AdSense Agent"
+4. Click "Add New"
+5. Copy password (spaces are okay)
 
-```bash
-python main.py --fix-pages
-```
+### Claude API Key
+1. Go to [console.anthropic.com](https://console.anthropic.com/)
+2. API Keys → Create Key
+3. Copy key
 
-Creates missing essential pages (About, Contact, Privacy Policy, etc.)
-
-### 6. Create Initial Content
-
-```bash
-python main.py --content --articles 3
-```
-
-Generates 3 new high-quality articles (saved as drafts for review).
-
-## What's Next?
-
-### Review Generated Content
-
-1. Log in to your WordPress admin
-2. Go to **Posts** → **All Posts**
-3. Review the draft posts
-4. Publish approved content
-
-### Set Up Automation
-
-**Option A: Built-in Scheduler**
-```bash
-python scheduler.py
-```
-Runs in the foreground. Press Ctrl+C to stop.
-
-**Option B: Cron Job (Linux/Mac)**
-```bash
-crontab -e
-# Add this line:
-0 9 * * 1 cd /path/to/seo_optimizer_cloud && /path/to/venv/bin/python main.py --quick-update
-```
-
-**Option C: Run Manually Weekly**
-```bash
-python main.py --quick-update
-```
+### Unsplash API Key
+1. Go to [unsplash.com/developers](https://unsplash.com/developers)
+2. Register application
+3. Copy Access Key
 
 ## Common Commands
 
-```bash
-# Full optimization (all phases)
-python main.py --full
+```batch
+REM Windows - activate venv first!
+venv\Scripts\activate
 
-# Audit only (no changes)
-python main.py --audit
-
-# Create new content
-python main.py --content --articles 5
-
-# Quick weekly update
-python main.py --quick-update
-
-# Test without making changes
-python main.py --full --dry-run
-```
-
-## View Reports
-
-Open HTML reports in your browser:
-
-```bash
-# On Linux/Mac
-open reports/audit_report_*.html
-
-# On Windows
-start reports\audit_report_*.html
+REM Then run commands:
+python main.py --audit              # Site audit only
+python main.py --fix-pages          # Create missing pages
+python main.py --content --articles 5  # Create 5 articles
+python main.py --full               # Complete optimization
+python main.py --quick-update       # Weekly update
+python main.py --full --dry-run     # Test mode
 ```
 
 ## Troubleshooting
 
-**Can't connect to WordPress?**
-- Check your WordPress URL includes https://
-- Verify application password has no spaces
-- Ensure WordPress REST API is enabled
+### "Python not found"
+- Reinstall Python with "Add to PATH" checked
+- Or add manually: System Properties → Environment Variables
 
-**API errors?**
-- Check API keys are valid
-- Verify you have sufficient API quota
-- Check internet connection
+### "No module named 'anthropic'"
+```batch
+venv\Scripts\activate
+pip install -r requirements.txt
+```
 
-**NLTK errors?**
-- Run: `python -c "import nltk; nltk.download('punkt')"`
+### "Can't connect to WordPress"
+- Check URL (include https://)
+- Verify Application Password (not regular password)
+- Test in browser: https://yoursite.com/wp-json/wp/v2/posts
 
-## Getting Help
+## Next Steps
 
-1. Check `logs/` directory for detailed error messages
-2. Review the full README.md for comprehensive documentation
-3. Ensure all API credentials are correct
+1. ✅ Run `--audit` to see current site status
+2. ✅ Run `--fix-pages` to create required pages
+3. ✅ Run `--content --articles 3` to test content creation
+4. ✅ Review generated content (saved as drafts)
+5. ✅ Set up automation (see README.md)
 
-## Success Metrics
-
-After running the agent, you should see:
-- ✅ AdSense readiness score improving (target: 80+)
-- ✅ All required pages created
-- ✅ Posts meeting 1500+ word minimum
-- ✅ Regular content updates
-- ✅ Proper SEO optimization
-
-## Important Notes
-
-- **Review AI Content**: Always review generated content before publishing
-- **Gradual Growth**: Start with 1-2 articles per week
-- **Monitor Reports**: Check HTML reports regularly
-- **Backup First**: Backup your WordPress site before running
-- **API Costs**: Be aware of Claude API usage costs
-
-Good luck with your AdSense journey! 🚀
+For full documentation, see README.md
